@@ -1,5 +1,21 @@
 'use strict';
 const get = id => document.getElementById(id);
+const track=get('wedding-music'), musicToggle=get('music-toggle');
+let corkPointer=null;
+function updateMusic(){
+ const playing=!track.paused && !track.ended;
+ const action=playing?'Mute background music':'Play background music';
+ musicToggle.setAttribute('aria-label',action);
+ musicToggle.title=action;
+ musicToggle.classList.toggle('is-playing',playing);
+}
+function startMusic(){ if(!track.paused)return;track.play().catch(updateMusic); }
+track.volume=.54;
+musicToggle.hidden=false;
+for(const type of ['play','pause','ended','error'])track.addEventListener(type,updateMusic);
+musicToggle.addEventListener('click',()=>{if(track.paused)startMusic();else track.pause();});
+window.addEventListener('pointerup',e=>{if(corkPointer===e.pointerId){corkPointer=null;startMusic();}},true);
+window.addEventListener('pointercancel',e=>{if(corkPointer===e.pointerId)corkPointer=null;},true);
 const intro=get('prelude'), site=get('site'), cork=get('cork'), reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let start=null, holding=false, popped=false, raf=0, holdTimer=0, doneTimer=0;
 site.hidden=true;
@@ -34,12 +50,12 @@ function progress(v){
  cork.style.setProperty('--fill',(fraction*100)+'%');
  if(fraction===1)openInvite(true);else raf=requestAnimationFrame(progress);
 }
-cork.addEventListener('pointerdown',e=>{if(popped||e.button!==0)return;e.preventDefault();if(reduce.matches){openInvite(false);return;}release();holding=true;cork.setPointerCapture(e.pointerId);raf=requestAnimationFrame(progress);holdTimer=setTimeout(()=>{if(holding)openInvite(true);},750);});
+cork.addEventListener('pointerdown',e=>{if(popped||e.button!==0)return;corkPointer=e.pointerId;e.preventDefault();if(reduce.matches){openInvite(false);return;}release();holding=true;cork.setPointerCapture(e.pointerId);raf=requestAnimationFrame(progress);holdTimer=setTimeout(()=>{if(holding)openInvite(true);},750);});
 for(const name of ['pointerup','pointercancel','lostpointercapture']) cork.addEventListener(name,release);
-cork.addEventListener('click',e=>{openInvite(true);});
+cork.addEventListener('click',e=>{startMusic();openInvite(true);});
 get('skip').addEventListener('click',()=>openInvite(false));
 get('replay').addEventListener('click',()=>{
- clearTimeout(doneTimer);popped=false;site.hidden=true;intro.hidden=false;intro.classList.remove('popping');site.classList.remove('warming');get('burst').replaceChildren();release();window.scrollTo(0,0);cork.focus({preventScroll:true});
+ clearTimeout(doneTimer);track.pause();track.currentTime=0;corkPointer=null;popped=false;site.hidden=true;intro.hidden=false;intro.classList.remove('popping');site.classList.remove('warming');get('burst').replaceChildren();release();window.scrollTo(0,0);cork.focus({preventScroll:true});
 });
 const menu=get('menu'), nav=get('navlinks'), mobile=matchMedia('(max-width:680px)');
 function navMode(){nav.hidden=mobile.matches;menu.setAttribute('aria-expanded',String(!mobile.matches));}
